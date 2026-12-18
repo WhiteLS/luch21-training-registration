@@ -10,11 +10,57 @@ import {
   getDayRangeMs,
   getWorkingTimeWindow,
   isValidDateString,
+  isTimeOnStep,
+  isValidTimeHHMM,
+  listTimesWithStep,
+  parseTimeToMinutes,
   zonedDateTimeToUtcMs,
 } from './time';
 import type { WorkInterval } from './types';
 
 const TZ = 'Europe/Moscow';
+
+describe('parseTimeToMinutes / isValidTimeHHMM', () => {
+  it('parses valid HH:MM values', () => {
+    expect(parseTimeToMinutes('00:00')).toBe(0);
+    expect(parseTimeToMinutes('11:30')).toBe(690);
+    expect(parseTimeToMinutes('23:59')).toBe(1439);
+    expect(isValidTimeHHMM('11:30')).toBe(true);
+  });
+
+  it('rejects malformed or out-of-range values', () => {
+    expect(parseTimeToMinutes('')).toBeNull();
+    expect(parseTimeToMinutes('9:30')).toBeNull();
+    expect(parseTimeToMinutes('24:00')).toBeNull();
+    expect(parseTimeToMinutes('12:60')).toBeNull();
+    expect(parseTimeToMinutes('11:30:00')).toBeNull();
+    expect(isValidTimeHHMM('abc')).toBe(false);
+  });
+
+  it('accepts only times aligned to the step (30 minutes)', () => {
+    expect(isTimeOnStep('17:00', 30)).toBe(true);
+    expect(isTimeOnStep('17:30', 30)).toBe(true);
+    expect(isTimeOnStep('18:00', 30)).toBe(true);
+    expect(isTimeOnStep('17:31', 30)).toBe(false);
+    expect(isTimeOnStep('17:15', 30)).toBe(false);
+    expect(isTimeOnStep('', 30)).toBe(false);
+    expect(isTimeOnStep('17:00', 0)).toBe(false);
+    expect(isTimeOnStep('17:00', -30)).toBe(false);
+  });
+
+  it('lists all times of day with a 30 minute step', () => {
+    const times = listTimesWithStep(30);
+    expect(times).toHaveLength(48);
+    expect(times[0]).toBe('00:00');
+    expect(times[1]).toBe('00:30');
+    expect(times).toContain('17:00');
+    expect(times).toContain('17:30');
+    expect(times).not.toContain('17:31');
+    expect(times[times.length - 1]).toBe('23:30');
+    expect(listTimesWithStep(7)).toEqual([]);
+    expect(listTimesWithStep(0)).toEqual([]);
+  });
+});
 
 describe('time helpers (Europe/Moscow)', () => {
   it('converts Moscow wall-clock time to UTC', () => {

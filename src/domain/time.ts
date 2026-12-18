@@ -132,6 +132,37 @@ export function formatTimeHHMM(epochMs: number, timeZone: string): string {
   return `${pad2(parts.hour)}:${pad2(parts.minute)}`;
 }
 
+/** Разбор времени «ЧЧ:ММ» в минуты от полуночи; null для некорректного значения. */
+export function parseTimeToMinutes(value: string): number | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(value);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
+export function isValidTimeHHMM(value: string): boolean {
+  return parseTimeToMinutes(value) !== null;
+}
+
+/** Время «ЧЧ:ММ» корректно и кратно шагу stepMin минут (например, 30 → только :00 и :30). */
+export function isTimeOnStep(value: string, stepMin: number): boolean {
+  const minutes = parseTimeToMinutes(value);
+  if (minutes === null || !Number.isInteger(stepMin) || stepMin <= 0) return false;
+  return minutes % stepMin === 0;
+}
+
+/** Список времён суток «ЧЧ:ММ» с шагом stepMin, начиная с 00:00 (шаг должен делить 1440). */
+export function listTimesWithStep(stepMin: number): string[] {
+  if (!Number.isInteger(stepMin) || stepMin <= 0 || 1440 % stepMin !== 0) return [];
+  const result: string[] = [];
+  for (let minutes = 0; minutes < 1440; minutes += stepMin) {
+    result.push(`${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}`);
+  }
+  return result;
+}
+
 export function addDays(date: string, delta: number): string {
   const [year, month, day] = splitDate(date);
   const value = new Date(Date.UTC(year, month - 1, day));

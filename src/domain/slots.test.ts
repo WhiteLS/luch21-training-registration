@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeSlotsForResource,
+  filterSlotsByTimeWindow,
   roundUpStartAfterNow,
   type SlotComputationParams,
 } from './slots';
@@ -45,6 +46,33 @@ function compute(overrides: Partial<SlotComputationParams> = {}) {
     ...overrides,
   });
 }
+
+describe('filterSlotsByTimeWindow', () => {
+  const slots = compute();
+
+  it('keeps slots within ±30 minutes of 11:30 inclusive (11:00, 11:30, 12:00)', () => {
+    const filtered = filterSlotsByTimeWindow(slots, '11:30', 30);
+    expect(filtered.map((slot) => slot.time)).toEqual(['11:00', '11:30', '12:00']);
+  });
+
+  it('supports arbitrary minute targets and boundary times', () => {
+    expect(filterSlotsByTimeWindow(slots, '09:15', 30).map((slot) => slot.time)).toEqual([
+      '09:00',
+      '09:30',
+    ]);
+    expect(filterSlotsByTimeWindow(slots, '20:30', 30).map((slot) => slot.time)).toEqual([
+      '20:00',
+      '20:30',
+    ]);
+    expect(filterSlotsByTimeWindow(slots, '08:00', 30)).toEqual([]);
+  });
+
+  it('returns all slots when target time is invalid or window is negative', () => {
+    expect(filterSlotsByTimeWindow(slots, '', 30)).toHaveLength(24);
+    expect(filterSlotsByTimeWindow(slots, '25:00', 30)).toHaveLength(24);
+    expect(filterSlotsByTimeWindow(slots, '11:30', -1)).toHaveLength(24);
+  });
+});
 
 describe('computeSlotsForResource (spec §6.1)', () => {
   it('free day for shields 1–12: 09:00 .. 20:30 every 30 minutes, 24 slots', () => {

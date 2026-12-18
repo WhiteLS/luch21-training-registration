@@ -7,6 +7,7 @@ export type SectionContent =
   | { readonly kind: 'skeleton' }
   | { readonly kind: 'slots'; readonly slots: readonly FreeSlot[] }
   | { readonly kind: 'no-time' }
+  | { readonly kind: 'no-time-range' }
   | { readonly kind: 'no-data' };
 
 export interface ShieldSectionProps {
@@ -64,9 +65,15 @@ export function ShieldSection({
         <span className="section-tag">{index}</span>
       </div>
 
-      {(content.kind === 'no-time' || content.kind === 'no-data') && (
+      {(content.kind === 'no-time' ||
+        content.kind === 'no-time-range' ||
+        content.kind === 'no-data') && (
         <div className="section-note" data-section-note="true">
-          {content.kind === 'no-time' ? TEXT.noTime : TEXT.noData}
+          {content.kind === 'no-time'
+            ? TEXT.noTime
+            : content.kind === 'no-time-range'
+              ? TEXT.noTimeInRange
+              : TEXT.noData}
         </div>
       )}
 

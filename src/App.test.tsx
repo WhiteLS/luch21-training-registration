@@ -405,6 +405,135 @@ describe('App: ошибки и повтор', () => {
   });
 });
 
+describe('App: фильтр по времени', () => {
+  it('после выбора 11:30 оставляет слоты 11:00–12:00 на всех щитах и сбрасывается кнопкой', async () => {
+    const client = makeClient();
+    renderApp(client);
+    await waitReady();
+
+    expect(chipTimes(sectionGroup(1, 'A'))).toHaveLength(24);
+    const input = screen.getByLabelText(TEXT.timeFilterLabel);
+    fireEvent.change(input, { target: { value: '11:30' } });
+
+    expect(chipTimes(sectionGroup(1, 'A'))).toEqual(['11:00', '11:30', '12:00']);
+    expect(chipTimes(sectionGroup(5, 'A'))).toEqual(['11:00', '11:30', '12:00']);
+
+    const group13A = sectionGroup(13, 'A');
+    expect(within(group13A).getByText(TEXT.noTimeInRange)).toBeInTheDocument();
+    expect(within(group13A).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByText(TEXT.timeFilterHintActive)).toBeInTheDocument();
+
+    // 12 щитов × 2 секции × 3 слота (щит 13 работает с 17:00 и в диапазон не попадает).
+    expect(document.querySelectorAll('[data-time]')).toHaveLength(72);
+    expect(client.getOccupancy).toHaveBeenCalledTimes(1);
+
+    const resetButton = screen.getByRole('button', { name: TEXT.timeFilterReset });
+    expect(resetButton).toBeEnabled();
+    fireEvent.click(resetButton);
+    expect(chipTimes(sectionGroup(1, 'A'))).toHaveLength(24);
+    expect(chipTimes(sectionGroup(13, 'A'))).toHaveLength(8);
+    expect(screen.getByLabelText(TEXT.timeFilterLabel)).toHaveValue('');
+    expect(resetButton).toBeDisabled();
+  });
+
+  it('в списке времени только значения с шагом 30 минут: 17:31 выбрать нельзя, 17:30 фильтрует', async () => {
+    renderApp(makeClient());
+    await waitReady();
+
+    const select = screen.getByLabelText(TEXT.timeFilterLabel);
+    expect(select.tagName).toBe('SELECT');
+    const optionValues = within(select)
+      .getAllByRole('option')
+      .map((option) => (option as HTMLOptionElement).value);
+    expect(optionValues[0]).toBe('');
+    expect(optionValues).toHaveLength(49);
+    expect(optionValues).toContain('17:00');
+    expect(optionValues).toContain('17:30');
+    expect(optionValues).not.toContain('17:31');
+    expect(optionValues.filter((value) => value !== '')).toHaveLength(48);
+    for (const value of optionValues) {
+      if (value === '') continue;
+      const [hours, minutes] = value.split(':').map(Number);
+      expect(minutes % 30).toBe(0);
+      expect(hours).toBeGreaterThanOrEqual(0);
+      expect(hours).toBeLessThanOrEqual(23);
+    }
+
+    fireEvent.change(select, { target: { value: '17:31' } });
+    expect(select).toHaveValue('');
+    expect(chipTimes(sectionGroup(1, 'A'))).toHaveLength(24);
+    expect(screen.getByRole('button', { name: TEXT.timeFilterReset })).toBeDisabled();
+
+    fireEvent.change(select, { target: { value: '17:30' } });
+    expect(select).toHaveValue('17:30');
+    expect(chipTimes(sectionGroup(1, 'A'))).toEqual(['17:00', '17:30', '18:00']);
+    expect(chipTimes(sectionGroup(13, 'A'))).toEqual(['17:00', '17:30', '18:00']);
+  });
+
+  it('сохраняет фильтр при переключении даты и применяет его к слотам новой даты', async () => {
+    const gate = deferred<OccupancyInterval[]>();
+    const getOccupancy = vi.fn(async (_ids: readonly number[], dateTs: number) => {
+      if (dateTs === occupancyDateTs('2026-12-19')) return gate.promise;
+      return [] as OccupancyInterval[];
+    });
+    renderApp(makeClient({ getOccupancy }));
+    await waitReady();
+
+    fireEvent.change(screen.getByLabelText(TEXT.timeFilterLabel), {
+      target: { value: '11:30' },
+    });
+    expect(chipTimes(sectionGroup(1, 'A'))).toEqual(['11:00', '11:30', '12:00']);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сб, 19.12' }));
+    await waitFor(() => {
+      expect(getOccupancy).toHaveBeenCalledTimes(2);
+    });
+    expect(document.querySelectorAll('[data-skeleton-chip]').length).toBeGreaterThan(0);
+    expect(screen.queryByText(TEXT.filterEmpty)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(TEXT.timeFilterLabel)).toHaveValue('11:30');
+
+    await act(async () => {
+      gate.resolve([]);
+    });
+    await waitFor(() => {
+      expect(chipTimes(sectionGroup(1, 'A'))).toEqual(['11:00', '11:30', '12:00']);
+    });
+    expect(screen.getByLabelText(TEXT.timeFilterLabel)).toHaveValue('11:30');
+    expect(screen.getByText(TEXT.timeFilterHintActive)).toBeInTheDocument();
+  });
+
+  it('при полностью пустой дате с активным фильтром показывает только общее пустое состояние', async () => {
+    renderApp(
+      makeClient({
+        getWorkingTime: vi.fn(async () => ({}) as Record<string, WorkInterval[]>),
+      }),
+    );
+    await waitReady();
+
+    fireEvent.change(screen.getByLabelText(TEXT.timeFilterLabel), {
+      target: { value: '11:30' },
+    });
+
+    expect(screen.getByText(TEXT.empty)).toBeInTheDocument();
+    expect(screen.queryByText(TEXT.filterEmpty)).not.toBeInTheDocument();
+    expect(screen.getAllByText(TEXT.noTime)).toHaveLength(26);
+  });
+
+  it('если в выбранное время слотов нет, показывает предупреждение и «нет в это время» в секциях', async () => {
+    renderApp(makeClient());
+    await waitReady();
+
+    fireEvent.change(screen.getByLabelText(TEXT.timeFilterLabel), {
+      target: { value: '23:00' },
+    });
+
+    expect(screen.getByText(TEXT.filterEmpty)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^\d{2}:\d{2}$/ })).not.toBeInTheDocument();
+    expect(screen.getAllByText(TEXT.noTimeInRange)).toHaveLength(26);
+    expect(screen.queryByText(TEXT.empty)).not.toBeInTheDocument();
+  });
+});
+
 describe('App: отказ изображения и узкий экран', () => {
   it('при ошибке загрузки схемы показывает сообщение и карточки щитов 1–13 с чипами (AC-12)', async () => {
     const client = makeClient();

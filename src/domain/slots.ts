@@ -1,5 +1,5 @@
 import { SLOT_START_MIN_GAP_MS, SLOT_STEP_MAX_MIN } from '../config';
-import { formatTimeHHMM, getDayRangeMs } from './time';
+import { formatTimeHHMM, getDayRangeMs, parseTimeToMinutes } from './time';
 import type { FreeSlot, OccupancyInterval, WorkInterval } from './types';
 
 export interface SlotComputationParams {
@@ -113,4 +113,23 @@ export function computeSlotsForResource(params: SlotComputationParams): FreeSlot
   return [...starts]
     .sort((left, right) => left - right)
     .map((startMs) => ({ startMs, time: formatTimeHHMM(startMs, timezone) }));
+}
+
+/**
+ * Оставляет слоты, время начала которых отличается от targetTime не более чем на windowMin
+ * минут (границы включительно). При некорректном targetTime возвращает слоты без фильтрации.
+ */
+export function filterSlotsByTimeWindow(
+  slots: readonly FreeSlot[],
+  targetTime: string,
+  windowMin: number,
+): FreeSlot[] {
+  const targetMinutes = parseTimeToMinutes(targetTime);
+  if (targetMinutes === null || !Number.isFinite(windowMin) || windowMin < 0) {
+    return [...slots];
+  }
+  return slots.filter((slot) => {
+    const slotMinutes = parseTimeToMinutes(slot.time);
+    return slotMinutes !== null && Math.abs(slotMinutes - targetMinutes) <= windowMin;
+  });
 }

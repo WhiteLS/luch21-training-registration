@@ -6,6 +6,7 @@ import { ErrorBanner } from './components/ErrorBanner';
 import { RoomPlan } from './components/RoomPlan';
 import { ShieldCard } from './components/ShieldCard';
 import type { SectionContent } from './components/ShieldSection';
+import { TimeFilter } from './components/TimeFilter';
 import { Toast } from './components/Toast';
 import {
   CLUB_TIMEZONE_LABEL,
@@ -13,10 +14,13 @@ import {
   SHIELD_NUMBERS,
   SLOT_CLICK_LOCK_MS,
   TEXT,
+  TIME_FILTER_STEP_MIN,
+  TIME_FILTER_WINDOW_MIN,
   TOAST_DURATION_MS,
 } from './config';
-import { formatDateDots } from './domain/time';
-import type { SectionIndex } from './domain/types';
+import { filterSlotsByTimeWindow } from './domain/slots';
+import { formatDateDots, isTimeOnStep } from './domain/time';
+import type { FreeSlot, SectionIndex } from './domain/types';
 import { useMediaQuery } from './hooks/useMediaQuery';
 import { useRoomLayout } from './hooks/useRoomLayout';
 import { useSchedule } from './hooks/useSchedule';
@@ -34,6 +38,7 @@ export function App({ scheduleClient = defaultBitrixClient, clock = Date.now }: 
   const layout = useRoomLayout();
   const isWide = useMediaQuery('(min-width: 900px)');
 
+  const [filterTime, setFilterTime] = useState('');
   const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const lastClickAtRef = useRef<number | null>(null);
@@ -56,6 +61,24 @@ export function App({ scheduleClient = defaultBitrixClient, clock = Date.now }: 
   }
 
   const isReadyView = snapshot.phase === 'READY' && snapshot.dateError === null;
+  const timeFilterActive = isTimeOnStep(filterTime, TIME_FILTER_STEP_MIN);
+
+  // При активном фильтре заранее считаем отфильтрованные слоты по отрисованным ресурсам,
+  // чтобы одна и та же выборка использовалась и на схеме, и в карточках щитов.
+  const filteredSlotsByResource = new Map<number, FreeSlot[]>();
+  let hasFilteredSlots = false;
+  if (isReadyView && timeFilterActive) {
+    const renderedResourceIds = new Set<number>();
+    for (const resourceId of sectionsByKey.values()) {
+      if (snapshot.resources.has(resourceId)) renderedResourceIds.add(resourceId);
+    }
+    for (const resourceId of renderedResourceIds) {
+      const slots = snapshot.slotsByResource.get(resourceId) ?? [];
+      const filtered = filterSlotsByTimeWindow(slots, filterTime, TIME_FILTER_WINDOW_MIN);
+      if (filtered.length > 0) hasFilteredSlots = true;
+      filteredSlotsByResource.set(resourceId, filtered);
+    }
+  }
 
   const getContent = (shieldNumber: number, index: SectionIndex): SectionContent => {
     if (!isReadyView) {
@@ -65,11 +88,18 @@ export function App({ scheduleClient = defaultBitrixClient, clock = Date.now }: 
     if (resourceId === undefined || !snapshot.resources.has(resourceId)) {
       return { kind: 'no-data' };
     }
-    const slots = snapshot.slotsByResource.get(resourceId) ?? [];
-    if (slots.length === 0) {
+    const allSlots = snapshot.slotsByResource.get(resourceId) ?? [];
+    if (allSlots.length === 0) {
       return { kind: 'no-time' };
     }
-    return { kind: 'slots', slots };
+    if (!timeFilterActive) {
+      return { kind: 'slots', slots: allSlots };
+    }
+    const filtered = filteredSlotsByResource.get(resourceId) ?? [];
+    if (filtered.length === 0) {
+      return { kind: 'no-time-range' };
+    }
+    return { kind: 'slots', slots: filtered };
   };
 
   const getShieldContents = (shieldNumber: number): Record<SectionIndex, SectionContent> => ({
@@ -149,12 +179,22 @@ export function App({ scheduleClient = defaultBitrixClient, clock = Date.now }: 
             />
           )}
 
+        {(snapshot.phase === 'READY' || snapshot.phase === 'DATE_LOADING') && (
+          <TimeFilter value={filterTime} onChange={setFilterTime} />
+        )}
+
         {snapshot.phase === 'READY' && snapshot.dateError !== null && (
           <ErrorBanner onRetry={retryDate} />
         )}
 
         {snapshot.phase === 'READY' && snapshot.dateError === null && snapshot.isEmpty && (
           <EmptyState />
+        )}
+
+        {isReadyView && !snapshot.isEmpty && timeFilterActive && !hasFilteredSlots && (
+          <p className="filter-empty" role="status">
+            {TEXT.filterEmpty}
+          </p>
         )}
 
         {imageFailed ? (

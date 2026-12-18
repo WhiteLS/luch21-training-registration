@@ -27,6 +27,10 @@ export const MAX_IDS_BATCH = 200;
 export const TOAST_DURATION_MS = 5_000;
 /** Блокировка повторного клика по чипу, мс. */
 export const SLOT_CLICK_LOCK_MS = 1_000;
+/** Окно фильтра по времени: слоты в пределах ±30 минут от выбранного времени. */
+export const TIME_FILTER_WINDOW_MIN = 30;
+/** Шаг выбора времени в фильтре, мин (17:00, 17:30, 18:00 …). */
+export const TIME_FILTER_STEP_MIN = 30;
 
 export const LAYOUT_PATH = 'data/room-layout.json';
 
@@ -48,7 +52,14 @@ export const TEXT = {
   retry: 'Повторить',
   openForm: 'Открыть форму записи',
   noTime: 'нет времени',
+  noTimeInRange: 'нет в это время',
   noData: 'нет данных',
+  timeFilterLabel: 'Желаемое время (МСК)',
+  timeFilterAny: 'Любое время',
+  timeFilterReset: 'Сбросить',
+  timeFilterHintEmpty: `Выберите время из списка (шаг ${TIME_FILTER_STEP_MIN} мин, МСК) — останутся слоты в пределах ±${TIME_FILTER_WINDOW_MIN} мин. «Любое время» показывает всё расписание.`,
+  timeFilterHintActive: `Показаны слоты в пределах ±${TIME_FILTER_WINDOW_MIN} мин от выбранного времени.`,
+  filterEmpty: `В выбранное время (±${TIME_FILTER_WINDOW_MIN} мин) свободных слотов нет. Выберите другое время или сбросьте фильтр.`,
   planAlt: 'План зала СКЦ Луч 21: 13 щитов',
   planUnavailable: 'Схема зала недоступна — свободное время показано списком.',
   toastSuffix: 'откроется форма записи',
