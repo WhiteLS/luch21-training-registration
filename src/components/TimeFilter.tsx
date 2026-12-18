@@ -1,21 +1,30 @@
 import { useRef, type ChangeEvent } from 'react';
-import { TEXT, TIME_FILTER_STEP_MIN } from '../config';
-import { isTimeOnStep, listTimesWithStep } from '../domain/time';
+import {
+  TEXT,
+  TIME_FILTER_MAX_TIME,
+  TIME_FILTER_MIN_TIME,
+  TIME_FILTER_STEP_MIN,
+} from '../config';
+import { listTimesInRange } from '../domain/time';
 
 export interface TimeFilterProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
 }
 
-const TIME_OPTIONS = listTimesWithStep(TIME_FILTER_STEP_MIN);
+const TIME_OPTIONS = listTimesInRange(
+  TIME_FILTER_MIN_TIME,
+  TIME_FILTER_MAX_TIME,
+  TIME_FILTER_STEP_MIN,
+);
 
 export function TimeFilter({ value, onChange }: TimeFilterProps) {
   const selectRef = useRef<HTMLSelectElement | null>(null);
-  const active = isTimeOnStep(value, TIME_FILTER_STEP_MIN);
+  const active = TIME_OPTIONS.includes(value);
 
   const handleChange = (event: ChangeEvent<HTMLSelectElement>): void => {
     const next = event.target.value;
-    onChange(next === '' || isTimeOnStep(next, TIME_FILTER_STEP_MIN) ? next : '');
+    onChange(next === '' || TIME_OPTIONS.includes(next) ? next : '');
   };
 
   const handleReset = (): void => {

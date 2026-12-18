@@ -153,11 +153,18 @@ export function isTimeOnStep(value: string, stepMin: number): boolean {
   return minutes % stepMin === 0;
 }
 
-/** Список времён суток «ЧЧ:ММ» с шагом stepMin, начиная с 00:00 (шаг должен делить 1440). */
-export function listTimesWithStep(stepMin: number): string[] {
-  if (!Number.isInteger(stepMin) || stepMin <= 0 || 1440 % stepMin !== 0) return [];
+/**
+ * Список времён «ЧЧ:ММ» от fromTime до toTime включительно с шагом stepMin минут.
+ * Границы и шаг должны быть кратны шагу на сетке суток (например, 09:00, 20:30, шаг 30).
+ */
+export function listTimesInRange(fromTime: string, toTime: string, stepMin: number): string[] {
+  const from = parseTimeToMinutes(fromTime);
+  const to = parseTimeToMinutes(toTime);
+  if (from === null || to === null || from > to) return [];
+  if (!Number.isInteger(stepMin) || stepMin <= 0) return [];
+  if (from % stepMin !== 0 || to % stepMin !== 0) return [];
   const result: string[] = [];
-  for (let minutes = 0; minutes < 1440; minutes += stepMin) {
+  for (let minutes = from; minutes <= to; minutes += stepMin) {
     result.push(`${pad2(Math.floor(minutes / 60))}:${pad2(minutes % 60)}`);
   }
   return result;

@@ -12,7 +12,7 @@ import {
   isValidDateString,
   isTimeOnStep,
   isValidTimeHHMM,
-  listTimesWithStep,
+  listTimesInRange,
   parseTimeToMinutes,
   zonedDateTimeToUtcMs,
 } from './time';
@@ -48,17 +48,22 @@ describe('parseTimeToMinutes / isValidTimeHHMM', () => {
     expect(isTimeOnStep('17:00', -30)).toBe(false);
   });
 
-  it('lists all times of day with a 30 minute step', () => {
-    const times = listTimesWithStep(30);
-    expect(times).toHaveLength(48);
-    expect(times[0]).toBe('00:00');
-    expect(times[1]).toBe('00:30');
+  it('lists times in an inclusive range with a 30 minute step', () => {
+    const times = listTimesInRange('09:00', '20:30', 30);
+    expect(times).toHaveLength(24);
+    expect(times[0]).toBe('09:00');
+    expect(times[1]).toBe('09:30');
     expect(times).toContain('17:00');
     expect(times).toContain('17:30');
     expect(times).not.toContain('17:31');
-    expect(times[times.length - 1]).toBe('23:30');
-    expect(listTimesWithStep(7)).toEqual([]);
-    expect(listTimesWithStep(0)).toEqual([]);
+    expect(times).not.toContain('08:30');
+    expect(times).not.toContain('21:00');
+    expect(times[times.length - 1]).toBe('20:30');
+    expect(listTimesInRange('00:00', '23:30', 30)).toHaveLength(48);
+    expect(listTimesInRange('09:00', '20:30', 7)).toEqual([]);
+    expect(listTimesInRange('09:00', '20:30', 0)).toEqual([]);
+    expect(listTimesInRange('20:30', '09:00', 30)).toEqual([]);
+    expect(listTimesInRange('09:10', '10:00', 30)).toEqual([]);
   });
 });
 

@@ -31,6 +31,9 @@ export const SLOT_CLICK_LOCK_MS = 1_000;
 export const TIME_FILTER_WINDOW_MIN = 30;
 /** Шаг выбора времени в фильтре, мин (17:00, 17:30, 18:00 …). */
 export const TIME_FILTER_STEP_MIN = 30;
+/** Доступный диапазон времени в фильтре (первый и последний возможный старт слота). */
+export const TIME_FILTER_MIN_TIME = '09:00';
+export const TIME_FILTER_MAX_TIME = '20:30';
 
 export const LAYOUT_PATH = 'data/room-layout.json';
 
@@ -57,7 +60,7 @@ export const TEXT = {
   timeFilterLabel: 'Желаемое время (МСК)',
   timeFilterAny: 'Любое время',
   timeFilterReset: 'Сбросить',
-  timeFilterHintEmpty: `Выберите время из списка (шаг ${TIME_FILTER_STEP_MIN} мин, МСК) — останутся слоты в пределах ±${TIME_FILTER_WINDOW_MIN} мин. «Любое время» показывает всё расписание.`,
+  timeFilterHintEmpty: `Выберите время с ${TIME_FILTER_MIN_TIME} до ${TIME_FILTER_MAX_TIME} (шаг ${TIME_FILTER_STEP_MIN} мин, МСК) — останутся слоты в пределах ±${TIME_FILTER_WINDOW_MIN} мин. «Любое время» показывает всё расписание.`,
   timeFilterHintActive: `Показаны слоты в пределах ±${TIME_FILTER_WINDOW_MIN} мин от выбранного времени.`,
   filterEmpty: `В выбранное время (±${TIME_FILTER_WINDOW_MIN} мин) свободных слотов нет. Выберите другое время или сбросьте фильтр.`,
   planAlt: 'План зала СКЦ Луч 21: 13 щитов',

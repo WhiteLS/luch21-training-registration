@@ -436,7 +436,7 @@ describe('App: фильтр по времени', () => {
     expect(resetButton).toBeDisabled();
   });
 
-  it('в списке времени только значения с шагом 30 минут: 17:31 выбрать нельзя, 17:30 фильтрует', async () => {
+  it('в списке только время 09:00–20:30 с шагом 30 минут: 17:31 выбрать нельзя, 17:30 фильтрует', async () => {
     renderApp(makeClient());
     await waitReady();
 
@@ -446,17 +446,22 @@ describe('App: фильтр по времени', () => {
       .getAllByRole('option')
       .map((option) => (option as HTMLOptionElement).value);
     expect(optionValues[0]).toBe('');
-    expect(optionValues).toHaveLength(49);
+    expect(optionValues).toHaveLength(25);
+    expect(optionValues[1]).toBe('09:00');
+    expect(optionValues[optionValues.length - 1]).toBe('20:30');
     expect(optionValues).toContain('17:00');
     expect(optionValues).toContain('17:30');
     expect(optionValues).not.toContain('17:31');
-    expect(optionValues.filter((value) => value !== '')).toHaveLength(48);
+    expect(optionValues).not.toContain('08:30');
+    expect(optionValues).not.toContain('21:00');
+    expect(optionValues.filter((value) => value !== '')).toHaveLength(24);
     for (const value of optionValues) {
       if (value === '') continue;
       const [hours, minutes] = value.split(':').map(Number);
+      const totalMinutes = hours * 60 + minutes;
       expect(minutes % 30).toBe(0);
-      expect(hours).toBeGreaterThanOrEqual(0);
-      expect(hours).toBeLessThanOrEqual(23);
+      expect(totalMinutes).toBeGreaterThanOrEqual(9 * 60);
+      expect(totalMinutes).toBeLessThanOrEqual(20 * 60 + 30);
     }
 
     fireEvent.change(select, { target: { value: '17:31' } });
@@ -520,11 +525,18 @@ describe('App: фильтр по времени', () => {
   });
 
   it('если в выбранное время слотов нет, показывает предупреждение и «нет в это время» в секциях', async () => {
-    renderApp(makeClient());
+    // Занятость 09:00–20:30 оставляет всем щитам только слот 20:30.
+    const client = makeClient({
+      getOccupancy: vi.fn(async () => [
+        makeOccupancyInterval([...RESOURCE_IDS], DEFAULT_DATE, 9, 0, 20, 30),
+      ]),
+    });
+    renderApp(client);
     await waitReady();
+    expect(chipTimes(sectionGroup(1, 'A'))).toEqual(['20:30']);
 
     fireEvent.change(screen.getByLabelText(TEXT.timeFilterLabel), {
-      target: { value: '23:00' },
+      target: { value: '09:00' },
     });
 
     expect(screen.getByText(TEXT.filterEmpty)).toBeInTheDocument();
