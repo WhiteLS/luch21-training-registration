@@ -1,0 +1,11 @@
+export interface ToastProps {
+  readonly message: string;
+}
+
+export function Toast({ message }: ToastProps) {
+  return (
+    <div className="toast" role="status" aria-live="polite">
+      {message}
+    </div>
+  );
+}
